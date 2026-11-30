@@ -65,18 +65,64 @@
       },
       {
         "type": "query",
-        "name": "env",
-        "label": "Environment",
+        "name": "project",
+        "label": "project",
         "datasource": {
           "type": "prometheus",
           "uid": "${datasource}"
         },
         "query": {
-          "query": "label_values(up{job=\"deno\"}, env)",
+          "query": "label_values(deno_memory_rss_bytes, project)",
+          "refId": "project-var",
+          "qryType": 1
+        },
+        "definition": "label_values(deno_memory_rss_bytes, project)",
+        "refresh": 2,
+        "sort": 1,
+        "multi": false,
+        "includeAll": false,
+        "current": {},
+        "options": [],
+        "regex": "",
+        "hide": 0
+      },
+      {
+        "type": "query",
+        "name": "env",
+        "label": "env",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${datasource}"
+        },
+        "query": {
+          "query": "label_values(deno_memory_rss_bytes{project=\"$project\"}, env)",
           "refId": "env-var",
           "qryType": 1
         },
-        "definition": "label_values(up{job=\"deno\"}, env)",
+        "definition": "label_values(deno_memory_rss_bytes{project=\"$project\"}, env)",
+        "refresh": 2,
+        "sort": 1,
+        "multi": false,
+        "includeAll": false,
+        "current": {},
+        "options": [],
+        "regex": "",
+        "hide": 0
+      },
+      {
+        "type": "query",
+        "name": "job",
+        "label": "job",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${datasource}"
+        },
+        "query": {
+          "query": "label_values(deno_memory_rss_bytes{project=\"$project\", env=\"$env\"}, job)",
+          "refId": "job-var",
+          "qryType": 1
+        },
+        "definition": "label_values(deno_memory_rss_bytes{project=\"$project\", env=\"$env\"}, job)",
         "refresh": 2,
         "sort": 1,
         "multi": false,
@@ -89,17 +135,17 @@
       {
         "type": "query",
         "name": "instance",
-        "label": "Instance",
+        "label": "instance",
         "datasource": {
           "type": "prometheus",
           "uid": "${datasource}"
         },
         "query": {
-          "query": "label_values(up{job=\"deno\", env=~\"$env\"}, instance)",
+          "query": "label_values(deno_memory_rss_bytes{project=\"$project\", env=\"$env\", job=\"$job\"}, instance)",
           "refId": "instance-var",
           "qryType": 1
         },
-        "definition": "label_values(up{job=\"deno\", env=~\"$env\"}, instance)",
+        "definition": "label_values(deno_memory_rss_bytes{project=\"$project\", env=\"$env\", job=\"$job\"}, instance)",
         "refresh": 2,
         "sort": 1,
         "multi": true,
@@ -113,17 +159,17 @@
       {
         "type": "query",
         "name": "isolation",
-        "label": "Isolation",
+        "label": "isolation",
         "datasource": {
           "type": "prometheus",
           "uid": "${datasource}"
         },
         "query": {
-          "query": "label_values(deno_runs_total{job=\"deno\", env=~\"$env\"}, isolation)",
+          "query": "label_values(deno_runs_total{project=\"$project\", env=\"$env\", job=\"$job\"}, isolation)",
           "refId": "isolation-var",
           "qryType": 1
         },
-        "definition": "label_values(deno_runs_total{job=\"deno\", env=~\"$env\"}, isolation)",
+        "definition": "label_values(deno_runs_total{project=\"$project\", env=\"$env\", job=\"$job\"}, isolation)",
         "refresh": 2,
         "sort": 1,
         "multi": true,
@@ -171,7 +217,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum(rate(deno_runs_total{job=\"deno\", env=~\"$env\", instance=~\"$instance\", isolation=~\"$isolation\"}[$__rate_interval]))",
+          "expr": "sum(rate(deno_runs_total{project=\"$project\", env=\"$env\", job=\"$job\", instance=~\"$instance\", isolation=~\"$isolation\"}[$__rate_interval]))",
           "legendFormat": "",
           "refId": "A",
           "range": true,
@@ -234,7 +280,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum(rate(deno_runs_total{job=\"deno\", env=~\"$env\", instance=~\"$instance\", isolation=~\"$isolation\", outcome!=\"success\"}[$__rate_interval])) / sum(rate(deno_runs_total{job=\"deno\", env=~\"$env\", instance=~\"$instance\", isolation=~\"$isolation\"}[$__rate_interval]))",
+          "expr": "sum(rate(deno_runs_total{project=\"$project\", env=\"$env\", job=\"$job\", instance=~\"$instance\", isolation=~\"$isolation\", outcome!=\"success\"}[$__rate_interval])) / sum(rate(deno_runs_total{project=\"$project\", env=\"$env\", job=\"$job\", instance=~\"$instance\", isolation=~\"$isolation\"}[$__rate_interval]))",
           "legendFormat": "",
           "refId": "A",
           "range": true,
@@ -306,7 +352,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum(rate(deno_runs_total{job=\"deno\", env=~\"$env\", instance=~\"$instance\", isolation=~\"$isolation\", outcome=\"internal_error\"}[$__rate_interval])) or vector(0)",
+          "expr": "sum(rate(deno_runs_total{project=\"$project\", env=\"$env\", job=\"$job\", instance=~\"$instance\", isolation=~\"$isolation\", outcome=\"internal_error\"}[$__rate_interval])) or vector(0)",
           "legendFormat": "",
           "refId": "A",
           "range": true,
@@ -373,7 +419,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "histogram_quantile(0.95, sum by (le) (rate(deno_run_duration_seconds_bucket{job=\"deno\", env=~\"$env\", instance=~\"$instance\", isolation=~\"$isolation\"}[$__rate_interval])))",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(deno_run_duration_seconds_bucket{project=\"$project\", env=\"$env\", job=\"$job\", instance=~\"$instance\", isolation=~\"$isolation\"}[$__rate_interval])))",
           "legendFormat": "",
           "refId": "A",
           "range": true,
@@ -444,7 +490,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum(deno_runs_in_flight{job=\"deno\", env=~\"$env\", instance=~\"$instance\", isolation=~\"$isolation\"})",
+          "expr": "sum(deno_runs_in_flight{project=\"$project\", env=\"$env\", job=\"$job\", instance=~\"$instance\", isolation=~\"$isolation\"})",
           "legendFormat": "",
           "refId": "A",
           "range": true,
@@ -507,7 +553,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum(up{job=\"deno\", env=~\"$env\", instance=~\"$instance\"})",
+          "expr": "sum(up{project=\"$project\", env=\"$env\", job=\"$job\", instance=~\"$instance\"})",
           "legendFormat": "",
           "refId": "A",
           "range": true,
@@ -587,7 +633,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (outcome) (rate(deno_runs_total{job=\"deno\", env=~\"$env\", instance=~\"$instance\", isolation=~\"$isolation\"}[$__rate_interval]))",
+          "expr": "sum by (outcome) (rate(deno_runs_total{project=\"$project\", env=\"$env\", job=\"$job\", instance=~\"$instance\", isolation=~\"$isolation\"}[$__rate_interval]))",
           "legendFormat": "{{outcome}}",
           "refId": "A",
           "range": true
@@ -743,7 +789,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (isolation) (rate(deno_runs_total{job=\"deno\", env=~\"$env\", instance=~\"$instance\", isolation=~\"$isolation\"}[$__rate_interval]))",
+          "expr": "sum by (isolation) (rate(deno_runs_total{project=\"$project\", env=\"$env\", job=\"$job\", instance=~\"$instance\", isolation=~\"$isolation\"}[$__rate_interval]))",
           "legendFormat": "{{isolation}}",
           "refId": "A",
           "range": true
@@ -808,7 +854,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "histogram_quantile(0.5, sum by (le, isolation) (rate(deno_run_duration_seconds_bucket{job=\"deno\", env=~\"$env\", instance=~\"$instance\", isolation=~\"$isolation\"}[$__rate_interval])))",
+          "expr": "histogram_quantile(0.5, sum by (le, isolation) (rate(deno_run_duration_seconds_bucket{project=\"$project\", env=\"$env\", job=\"$job\", instance=~\"$instance\", isolation=~\"$isolation\"}[$__rate_interval])))",
           "legendFormat": "p50 {{isolation}}",
           "refId": "A",
           "range": true
@@ -818,7 +864,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "histogram_quantile(0.95, sum by (le, isolation) (rate(deno_run_duration_seconds_bucket{job=\"deno\", env=~\"$env\", instance=~\"$instance\", isolation=~\"$isolation\"}[$__rate_interval])))",
+          "expr": "histogram_quantile(0.95, sum by (le, isolation) (rate(deno_run_duration_seconds_bucket{project=\"$project\", env=\"$env\", job=\"$job\", instance=~\"$instance\", isolation=~\"$isolation\"}[$__rate_interval])))",
           "legendFormat": "p95 {{isolation}}",
           "refId": "B",
           "range": true
@@ -828,7 +874,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "histogram_quantile(0.99, sum by (le, isolation) (rate(deno_run_duration_seconds_bucket{job=\"deno\", env=~\"$env\", instance=~\"$instance\", isolation=~\"$isolation\"}[$__rate_interval])))",
+          "expr": "histogram_quantile(0.99, sum by (le, isolation) (rate(deno_run_duration_seconds_bucket{project=\"$project\", env=\"$env\", job=\"$job\", instance=~\"$instance\", isolation=~\"$isolation\"}[$__rate_interval])))",
           "legendFormat": "p99 {{isolation}}",
           "refId": "C",
           "range": true
@@ -893,7 +939,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (le) (increase(deno_run_duration_seconds_bucket{job=\"deno\", env=~\"$env\", instance=~\"$instance\", isolation=~\"$isolation\"}[$__rate_interval]))",
+          "expr": "sum by (le) (increase(deno_run_duration_seconds_bucket{project=\"$project\", env=\"$env\", job=\"$job\", instance=~\"$instance\", isolation=~\"$isolation\"}[$__rate_interval]))",
           "legendFormat": "{{le}}",
           "refId": "A",
           "range": true,
@@ -987,7 +1033,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (state) (deno_worker_pool_workers{job=\"deno\", env=~\"$env\", instance=~\"$instance\"})",
+          "expr": "sum by (state) (deno_worker_pool_workers{project=\"$project\", env=\"$env\", job=\"$job\", instance=~\"$instance\"})",
           "legendFormat": "{{state}}",
           "refId": "A",
           "range": true
@@ -1083,7 +1129,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (instance) (rate(deno_worker_temporary_total{job=\"deno\", env=~\"$env\", instance=~\"$instance\"}[$__rate_interval]))",
+          "expr": "sum by (instance) (rate(deno_worker_temporary_total{project=\"$project\", env=\"$env\", job=\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
           "legendFormat": "{{instance}}",
           "refId": "A",
           "range": true
@@ -1148,7 +1194,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (reason) (rate(deno_worker_recycled_total{job=\"deno\", env=~\"$env\", instance=~\"$instance\"}[$__rate_interval]))",
+          "expr": "sum by (reason) (rate(deno_worker_recycled_total{project=\"$project\", env=\"$env\", job=\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
           "legendFormat": "{{reason}}",
           "refId": "A",
           "range": true
@@ -1226,7 +1272,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "deno_memory_rss_bytes{job=\"deno\", env=~\"$env\", instance=~\"$instance\"}",
+          "expr": "deno_memory_rss_bytes{project=\"$project\", env=\"$env\", job=\"$job\", instance=~\"$instance\"}",
           "legendFormat": "{{instance}}",
           "refId": "A",
           "range": true
@@ -1307,7 +1353,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "deno_memory_heap_used_bytes{job=\"deno\", env=~\"$env\", instance=~\"$instance\"}",
+          "expr": "deno_memory_heap_used_bytes{project=\"$project\", env=\"$env\", job=\"$job\", instance=~\"$instance\"}",
           "legendFormat": "used {{instance}}",
           "refId": "A",
           "range": true
@@ -1317,7 +1363,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "deno_memory_heap_total_bytes{job=\"deno\", env=~\"$env\", instance=~\"$instance\"}",
+          "expr": "deno_memory_heap_total_bytes{project=\"$project\", env=\"$env\", job=\"$job\", instance=~\"$instance\"}",
           "legendFormat": "total {{instance}}",
           "refId": "B",
           "range": true
@@ -1405,7 +1451,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "max by (instance) (deno_event_loop_lag_seconds{job=\"deno\", env=~\"$env\", instance=~\"$instance\"})",
+          "expr": "max by (instance) (deno_event_loop_lag_seconds{project=\"$project\", env=\"$env\", job=\"$job\", instance=~\"$instance\"})",
           "legendFormat": "{{instance}}",
           "refId": "A",
           "range": true
