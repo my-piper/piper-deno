@@ -9,7 +9,7 @@ interface WorkerMessage {
 }
 
 interface WorkerResponse {
-  type: "success" | "error";
+  type: "loaded" | "success" | "error";
   result?: unknown;
   logs?: Array<{ ts: number; level: LogLevel; message: string }>;
   error?: string;
@@ -66,6 +66,9 @@ self.onmessage = async (e: MessageEvent<WorkerMessage>) => {
       if (typeof action !== "function") {
         throw new Error(`Code must export function ${fn}`);
       }
+
+      // Loaded: the script's own timeout starts now
+      self.postMessage({ type: "loaded" });
 
       // Execute the user's function
       const result = await action(payload);

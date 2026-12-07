@@ -44,3 +44,49 @@ export class Fault extends Error {
 
 export const DEFAULT_TIMEOUT_MS = 5000; // 5 seconds
 export const MAX_TIMEOUT_MS = 300000; // 300 seconds (5 minutes)
+
+export const SANDBOX_NOT_READY = "SANDBOX_NOT_READY";
+
+// The line a child process writes once its script is loaded
+export const LOADED_LINE = JSON.stringify({ type: "loaded" });
+
+export function sandboxNotReady(loadTimeoutMs: number): ExecutionError {
+  return new ExecutionError({
+    message: `Sandbox not ready: loading the script took longer than ${
+      loadTimeoutMs / 1000
+    }s`,
+    code: SANDBOX_NOT_READY,
+  });
+}
+
+/**
+ * The two limits of a run: `load` from the start until `loaded()` is called,
+ * then the script's own `run` limit. Exactly one of the callbacks fires,
+ * unless `clear()` comes first.
+ */
+export function runTimer(
+  { loadMs, runMs, onLoadTimeout, onRunTimeout }: {
+    loadMs: number;
+    runMs: number;
+    onLoadTimeout: () => void;
+    onRunTimeout: () => void;
+  },
+): { loaded: () => void; clear: () => void } {
+  let timer: ReturnType<typeof setTimeout> | undefined = setTimeout(
+    onLoadTimeout,
+    loadMs,
+  );
+  let isLoaded = false;
+  return {
+    loaded(): void {
+      if (isLoaded || timer === undefined) return;
+      isLoaded = true;
+      clearTimeout(timer);
+      timer = setTimeout(onRunTimeout, runMs);
+    },
+    clear(): void {
+      clearTimeout(timer);
+      timer = undefined;
+    },
+  };
+}

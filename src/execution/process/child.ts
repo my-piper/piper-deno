@@ -4,7 +4,7 @@
  */
 
 import type { RunCode } from "../../run-code.ts";
-import { type LogLevel } from "../common.ts";
+import { LOADED_LINE, type LogLevel } from "../common.ts";
 import { convertBuffersToDataUris } from "../buffer-to-data-uri.ts";
 
 // Read input from stdin
@@ -70,6 +70,10 @@ try {
     if (typeof targetFn !== "function") {
       throw new Error(`Code must export function ${fn}`);
     }
+
+    // Loaded: the script's own timeout starts now. Written past the
+    // captured console, as the first line of the output.
+    Deno.stdout.writeSync(new TextEncoder().encode(LOADED_LINE + "\n"));
 
     // Execute the function
     const result = await targetFn(payload);

@@ -21,8 +21,26 @@ returned as `data:` URIs.
 with a timestamp and a level (`debug`, `info`, `warn`, `error`; `console.log`
 is recorded as `info`).
 
+**Loading**: The first phase of a run: starting its Worker or process and
+importing the script with its modules. It has its own limit, the load limit
+(`LOAD_TIMEOUT_MS`, 30 s); the script's timeout starts only once loading is
+done, so it counts the script's own time.
+
+**Sandbox not ready**: A run whose loading took longer than the load limit,
+returned as an execution error with the code `SANDBOX_NOT_READY`. It is the
+service's slowness, not the script's: Piper retries it without counting an
+attempt.
+
+**Warm-up**: What a replica does before it reports ready: it fills the Worker
+pool and imports the modules in `WARMUP_IMPORTS` in each Worker, so its first
+runs do not load them cold.
+
+**Draining**: A replica that got SIGTERM: not ready, refusing new runs with
+503 (`SANDBOX_DRAINING`), and exiting once its runs in flight finish.
+
 **Execution error**: A run that fails after the script started: the script
-throws, or the run is cut off by its timeout or memory limit. As opposed to an
+throws, or the run is cut off by its timeout or memory limit, or its loading
+by the load limit. As opposed to an
 invalid run request. Returned together with the logs captured so far.
 
 **Fault**: An unexpected failure of the service itself, not caused by the

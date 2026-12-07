@@ -3,7 +3,10 @@ import {
   ExecutionError,
   type LogLevel,
   MAX_TIMEOUT_MS,
+  runTimer,
+  sandboxNotReady,
 } from "../common.ts";
+import { LOAD_TIMEOUT_MS } from "../load-timeout.ts";
 import { RunCode } from "../../run-code.ts";
 import { convertBuffersToDataUris } from "../buffer-to-data-uri.ts";
 import { importHosts } from "../imports.ts";
@@ -20,7 +23,7 @@ interface WorkerMessage {
 }
 
 interface WorkerResponse {
-  type: "success" | "error";
+  type: "loaded" | "success" | "error";
   result?: unknown;
   message?: string;
   code?: string;
@@ -121,7 +124,10 @@ function releaseWorker(worker: Worker, recycle?: RecycleReason): void {
   }
 }
 
-export function execute(runCode: RunCode): Promise<{
+export function execute(
+  runCode: RunCode,
+  { loadTimeoutMs = LOAD_TIMEOUT_MS }: { loadTimeoutMs?: number } = {},
+): Promise<{
   result: unknown;
   logs: Array<{ ts: number; level: LogLevel; message: string }>;
 }> {
@@ -134,24 +140,33 @@ export function execute(runCode: RunCode): Promise<{
     const { worker, shouldRecycle } = getOrCreateWorker();
 
     let isResolved = false;
-    const timers: { timeout: ReturnType<typeof setTimeout> | undefined } = {
-      timeout: undefined,
-    };
 
-    // Set up timeout to terminate the worker
-    timers.timeout = setTimeout(() => {
-      if (!isResolved) {
-        isResolved = true;
-        releaseWorker(worker, "timeout"); // Force recycle on timeout
-        // The worker is gone, so its logs cannot be recovered
-        reject(
-          new ExecutionError({
-            message: "Execution timeout",
-            code: "TIMEOUT_ERROR",
-          }),
-        );
-      }
-    }, timeoutMs);
+    // Loading the script has its own limit; the script's timeout starts
+    // once the Worker reports it loaded. Either way the worker is gone, so
+    // its logs cannot be recovered.
+    const timer = runTimer({
+      loadMs: loadTimeoutMs,
+      runMs: timeoutMs,
+      onLoadTimeout: () => {
+        if (!isResolved) {
+          isResolved = true;
+          releaseWorker(worker, "not_ready");
+          reject(sandboxNotReady(loadTimeoutMs));
+        }
+      },
+      onRunTimeout: () => {
+        if (!isResolved) {
+          isResolved = true;
+          releaseWorker(worker, "timeout"); // Force recycle on timeout
+          reject(
+            new ExecutionError({
+              message: "Execution timeout",
+              code: "TIMEOUT_ERROR",
+            }),
+          );
+        }
+      },
+    });
 
     // Listen for messages from the worker
     // deno-lint-ignore no-explicit-any
@@ -159,17 +174,18 @@ export function execute(runCode: RunCode): Promise<{
       if (isResolved) {
         return;
       }
-      isResolved = true;
-
-      if (timers.timeout !== undefined) {
-        clearTimeout(timers.timeout);
+      const data = e.data as WorkerResponse;
+      if (data.type === "loaded") {
+        timer.loaded();
+        return;
       }
+      isResolved = true;
+      timer.clear();
 
       // Clean up event listeners
       worker.onmessage = () => {};
       worker.onerror = () => {};
 
-      const data = e.data as WorkerResponse;
       if (data.type === "success") {
         // Convert any Uint8Array buffers to data URIs
         // (for isolation="none", conversion happens here in the executor)
@@ -208,10 +224,7 @@ export function execute(runCode: RunCode): Promise<{
         return;
       }
       isResolved = true;
-
-      if (timers.timeout !== undefined) {
-        clearTimeout(timers.timeout);
-      }
+      timer.clear();
 
       // Clean up event listeners
       worker.onmessage = () => {};
@@ -240,4 +253,29 @@ export function execute(runCode: RunCode): Promise<{
     };
     worker.postMessage(message);
   });
+}
+
+/**
+ * Fills the Worker pool and loads `imports` in each Worker, so the first runs
+ * of a new replica do not pay for it. Resolves when every Worker is warm;
+ * rejects with the first failure, the pool keeping the Workers that loaded.
+ */
+export async function warmUp(
+  imports: string[],
+  { loadTimeoutMs = LOAD_TIMEOUT_MS }: { loadTimeoutMs?: number } = {},
+): Promise<void> {
+  const script = [
+    ...imports.map((url) => `import ${JSON.stringify(url)};`),
+    "export function run() { return true; }",
+  ].join("\n");
+  // all at once, so each run takes a Worker of its own
+  const runs = Array.from(
+    { length: WORKER_POOL_SIZE },
+    () => execute({ script, fn: "run", payload: {} }, { loadTimeoutMs }),
+  );
+  await Promise.all(runs);
+}
+
+export function workerPoolSize(): number {
+  return workerPool.length;
 }
