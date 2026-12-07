@@ -18,10 +18,11 @@ export type Outcome =
   | "script_error"
   | "timeout"
   | "memory_limit"
+  | "not_ready"
   | "invalid_request"
   | "internal_error";
 
-export type RecycleReason = "max_requests" | "timeout" | "error";
+export type RecycleReason = "max_requests" | "timeout" | "not_ready" | "error";
 
 const SERVICE_NAME = "piper-deno";
 const EVENT_LOOP_PROBE_INTERVAL_MS = 500;
@@ -138,6 +139,8 @@ export function classifyError(error: unknown): Outcome {
       return "timeout";
     case "MEMORY_LIMIT_ERROR":
       return "memory_limit";
+    case "SANDBOX_NOT_READY":
+      return "not_ready";
     default:
       return "script_error";
   }

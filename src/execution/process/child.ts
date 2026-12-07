@@ -4,7 +4,7 @@
  */
 
 import type { RunCode } from "../../run-code.ts";
-import { type LogLevel } from "../common.ts";
+import { LOADED_LINE, type LogLevel } from "../common.ts";
 import { convertBuffersToDataUris } from "../buffer-to-data-uri.ts";
 
 // Read input from stdin
@@ -24,8 +24,8 @@ for (const chunk of chunks) {
 const inputStr = decoder.decode(input);
 
 try {
-  const runCode: RunCode = JSON.parse(inputStr);
-  const { script, fn, payload } = runCode;
+  const runCode: RunCode & { preload?: string[] } = JSON.parse(inputStr);
+  const { script, fn, payload, preload = [] } = runCode;
 
   const logs: Array<{ ts: number; level: LogLevel; message: string }> = [];
 
@@ -46,6 +46,12 @@ try {
   let blobUrl: string | null = null;
 
   try {
+    // Loading: only the service's own modules, so that nobody else's code
+    // runs before the script's timeout starts. Written past the captured
+    // console, as the first line of the output.
+    await Promise.all(preload.map((specifier) => import(specifier)));
+    Deno.stdout.writeSync(new TextEncoder().encode(LOADED_LINE + "\n"));
+
     // Determine if script is a URL or code
     const isUrl = script.startsWith("http://") ||
       script.startsWith("https://") ||

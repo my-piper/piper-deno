@@ -473,6 +473,34 @@ await execute({
 });
 ```
 
+### Load Limit
+
+A run first loads: it starts its Worker or process and imports the script's
+trusted imports, the static imports that come from the service's own
+infrastructure: import-map names (such as `sharp`) and URLs on the hosts in
+`ALLOW_IMPORT_HOSTS` (such as the Package Registry). Loading has its own
+limit, `LOAD_TIMEOUT_MS` (default 30000), and a run whose loading takes longer
+fails with 422 and the code `SANDBOX_NOT_READY`. The run's `timeout` starts
+once loading is done and counts everything else: the script's own module with
+its top-level code, and its imports from public hosts, `npm:` and `jsr:`, so
+code that someone else controls never runs on the load limit. A script given
+as a URL has no imports to read before it loads.
+
+### Readiness and Shutdown
+
+- `GET /livez` returns 200 while the server runs.
+- `GET /readyz` returns 200 once the warm-up is done, and 503 before that and
+  while draining. Swarm's healthcheck uses it, so a replica gets traffic only
+  when it is warm.
+- Warm-up: at start, the Worker pool is filled and each Worker imports the
+  modules listed in `WARMUP_IMPORTS` (comma-separated URLs or import-map
+  names), e.g. `http://registry:8085/core/2/node.js,sharp`. A failed warm-up
+  is reported to Sentry and the replica gets ready anyway.
+- On SIGTERM (or SIGINT) the server drains: `/readyz` turns 503, new runs get
+  503 with the code `SANDBOX_DRAINING`, and the process exits once the runs in
+  flight finish, at most after the load limit plus the maximum timeout
+  (330 s). Give the container a stop grace period at least that long.
+
 ### Import Hosts
 
 Scripts given as a URL, and the modules they import, load only from Deno's
@@ -507,7 +535,7 @@ Prometheus format (see [ADR 0003](docs/adr/0003-otel-metrics-prometheus-exporter
 | `deno_runs_in_flight` | gauge | `isolation` |
 | `deno_worker_pool_workers` | gauge | `state` (`busy`, `idle`) |
 | `deno_worker_temporary_total` | counter | (none) |
-| `deno_worker_recycled_total` | counter | `reason` (`max_requests`, `timeout`, `error`) |
+| `deno_worker_recycled_total` | counter | `reason` (`max_requests`, `timeout`, `not_ready`, `error`) |
 | `deno_memory_rss_bytes` | gauge | (none) |
 | `deno_memory_heap_used_bytes` | gauge | (none) |
 | `deno_memory_heap_total_bytes` | gauge | (none) |
@@ -516,7 +544,7 @@ Prometheus format (see [ADR 0003](docs/adr/0003-otel-metrics-prometheus-exporter
 - `isolation` is `process` or `worker`. Requests rejected before parsing use
   `unknown`.
 - `outcome` is one of `success`, `script_error`, `timeout`, `memory_limit`,
-  `invalid_request`, `internal_error`.
+  `not_ready`, `invalid_request`, `internal_error`.
 - No label identifies the script.
 - Runtime gauges cover the service process only, not child processes.
 - `deno_worker_temporary_total` and `deno_worker_recycled_total` appear only

@@ -1,5 +1,5 @@
 import { assertEquals, assertRejects } from "@std/assert";
-import { importHosts } from "./imports.ts";
+import { importHosts, trustedImports } from "./imports.ts";
 import { execute as executeInWorker } from "./worker/executor.ts";
 import { execute as executeInProcess } from "./process/executor.ts";
 
@@ -89,3 +89,62 @@ for (
     }
   });
 }
+
+Deno.test("trusted imports - import-map names and configured hosts only", () => {
+  // built from parts: the repository's import check reads remote imports
+  const registry = "http://" + "registry:8085";
+  const esm = "https://" + "esm.sh";
+  const gist = "https://" + "gist.githubusercontent.com";
+  const script = `
+    import { next, download } from '${registry}/core/2/node.js';
+    import sharp from "sharp";
+    import "${registry}/core/2/side-effect.js";
+    export { helper } from "${registry}/utils/1/helper.js";
+    import { load } from "${esm}/some-package";
+    import gistModule from "${gist}/u/x/raw/m.js";
+    import lodash from "npm:lodash";
+    import { assert } from "jsr:@std/assert";
+    import local from "./local.js";
+    import sharp2 from "sharp";
+    import {
+      first,
+      second,
+    } from "${registry}/multi/1/line.js";
+    export const mode = "fast";
+    const text = "import x from 'sharp'";
+    export function run() {}
+  `;
+
+  const trusted = trustedImports(script, ["registry:8085"]);
+
+  assertEquals(trusted, [
+    `${registry}/core/2/node.js`,
+    "sharp",
+    `${registry}/core/2/side-effect.js`,
+    `${registry}/utils/1/helper.js`,
+    `${registry}/multi/1/line.js`,
+  ]);
+});
+
+Deno.test("trusted imports - a huge script is read in linear time", () => {
+  const lines = [
+    "import " + " ".repeat(100_000),
+    "import " + "a ".repeat(900) + "x",
+    ...Array.from({ length: 20_000 }, () => "export " + "a ".repeat(500)),
+  ];
+
+  const started = performance.now();
+  const trusted = trustedImports(lines.join("\n"), ["registry:8085"]);
+  const elapsed = performance.now() - started;
+
+  assertEquals(trusted, []);
+  assertEquals(elapsed < 2000, true, `took ${elapsed}ms`);
+});
+
+Deno.test("trusted imports - a script given as a URL has none", () => {
+  const trusted = trustedImports("http://registry:8085/pkg/1/node.js", [
+    "registry:8085",
+  ]);
+
+  assertEquals(trusted, []);
+});

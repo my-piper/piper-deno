@@ -6,10 +6,12 @@ import { RunCode } from "../../run-code.ts";
 interface WorkerMessage {
   type: "execute";
   data: RunCode;
+  // trusted imports loaded before the script's timeout starts
+  preload?: string[];
 }
 
 interface WorkerResponse {
-  type: "success" | "error";
+  type: "loaded" | "success" | "error";
   result?: unknown;
   logs?: Array<{ ts: number; level: LogLevel; message: string }>;
   error?: string;
@@ -21,6 +23,7 @@ interface WorkerResponse {
 self.onmessage = async (e: MessageEvent<WorkerMessage>) => {
   if (e.data.type === "execute") {
     const { script, fn, payload } = e.data.data;
+    const preload = e.data.preload ?? [];
 
     const logs: Array<{ ts: number; level: LogLevel; message: string }> = [];
 
@@ -41,6 +44,11 @@ self.onmessage = async (e: MessageEvent<WorkerMessage>) => {
     let blobUrl: string | null = null;
 
     try {
+      // Loading: only the service's own modules, so that nobody else's code
+      // runs before the script's timeout starts
+      await Promise.all(preload.map((specifier) => import(specifier)));
+      self.postMessage({ type: "loaded" });
+
       // Check if script is a URL or code string
       const isUrl = script.startsWith("http://") ||
         script.startsWith("https://") ||
