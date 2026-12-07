@@ -10,7 +10,7 @@ import {
 } from "../common.ts";
 import { LOAD_TIMEOUT_MS } from "../load-timeout.ts";
 import { RunCode } from "../../run-code.ts";
-import { importHosts } from "../imports.ts";
+import { importHosts, trustedImports } from "../imports.ts";
 import { childCommand } from "./command.ts";
 
 const PER_WORKER_MEMORY_MB = Number(Deno.env.get("PER_WORKER_MEMORY_MB")) ||
@@ -18,7 +18,10 @@ const PER_WORKER_MEMORY_MB = Number(Deno.env.get("PER_WORKER_MEMORY_MB")) ||
 
 export function execute(
   runCode: RunCode,
-  { loadTimeoutMs = LOAD_TIMEOUT_MS }: { loadTimeoutMs?: number } = {},
+  {
+    loadTimeoutMs = LOAD_TIMEOUT_MS,
+    preload = trustedImports(runCode.script),
+  }: { loadTimeoutMs?: number; preload?: string[] } = {},
 ): Promise<{
   result: unknown;
   logs: Array<{ ts: number; level: LogLevel; message: string }>;
@@ -70,7 +73,9 @@ export function execute(
 
     // Write input to process stdin
     const writer = process.stdin.getWriter();
-    writer.write(new TextEncoder().encode(JSON.stringify(runCode)));
+    writer.write(
+      new TextEncoder().encode(JSON.stringify({ ...runCode, preload })),
+    );
     writer.close();
 
     // Read output

@@ -21,10 +21,14 @@ returned as `data:` URIs.
 with a timestamp and a level (`debug`, `info`, `warn`, `error`; `console.log`
 is recorded as `info`).
 
-**Loading**: The first phase of a run: starting its Worker or process and
-importing the script with its modules. It has its own limit, the load limit
-(`LOAD_TIMEOUT_MS`, 30 s); the script's timeout starts only once loading is
-done, so it counts the script's own time.
+**Loading**: The first phase of a run, the service's own work: starting its
+Worker or process and importing the script's trusted imports, those that
+come from the service's infrastructure (import-map names such as `sharp`, and
+modules on the hosts in `ALLOW_IMPORT_HOSTS`, such as the Package Registry).
+It has its own limit, the load limit (`LOAD_TIMEOUT_MS`, 30 s). The script's
+timeout starts once loading is done, and counts everything else: the
+script's own module with its top-level code, and its imports from public
+hosts, `npm:` and `jsr:`.
 
 **Sandbox not ready**: A run whose loading took longer than the load limit,
 returned as an execution error with the code `SANDBOX_NOT_READY`. It is the

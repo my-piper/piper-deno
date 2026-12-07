@@ -475,11 +475,16 @@ await execute({
 
 ### Load Limit
 
-A run first loads: it starts its Worker or process and imports the script
-with its modules. Loading has its own limit, `LOAD_TIMEOUT_MS` (default
-30000); the run's `timeout` starts only once the script is loaded, so a cold
-import does not eat into it. A run whose loading takes longer fails with 422
-and the code `SANDBOX_NOT_READY`.
+A run first loads: it starts its Worker or process and imports the script's
+trusted imports, the static imports that come from the service's own
+infrastructure: import-map names (such as `sharp`) and URLs on the hosts in
+`ALLOW_IMPORT_HOSTS` (such as the Package Registry). Loading has its own
+limit, `LOAD_TIMEOUT_MS` (default 30000), and a run whose loading takes longer
+fails with 422 and the code `SANDBOX_NOT_READY`. The run's `timeout` starts
+once loading is done and counts everything else: the script's own module with
+its top-level code, and its imports from public hosts, `npm:` and `jsr:`, so
+code that someone else controls never runs on the load limit. A script given
+as a URL has no imports to read before it loads.
 
 ### Readiness and Shutdown
 

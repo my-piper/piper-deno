@@ -9,7 +9,7 @@ import {
 import { LOAD_TIMEOUT_MS } from "../load-timeout.ts";
 import { RunCode } from "../../run-code.ts";
 import { convertBuffersToDataUris } from "../buffer-to-data-uri.ts";
-import { importHosts } from "../imports.ts";
+import { importHosts, trustedImports } from "../imports.ts";
 import {
   observeWorkerPool,
   recordRecycledWorker,
@@ -20,6 +20,7 @@ import {
 interface WorkerMessage {
   type: "execute";
   data: RunCode;
+  preload: string[];
 }
 
 interface WorkerResponse {
@@ -126,7 +127,10 @@ function releaseWorker(worker: Worker, recycle?: RecycleReason): void {
 
 export function execute(
   runCode: RunCode,
-  { loadTimeoutMs = LOAD_TIMEOUT_MS }: { loadTimeoutMs?: number } = {},
+  {
+    loadTimeoutMs = LOAD_TIMEOUT_MS,
+    preload = trustedImports(runCode.script),
+  }: { loadTimeoutMs?: number; preload?: string[] } = {},
 ): Promise<{
   result: unknown;
   logs: Array<{ ts: number; level: LogLevel; message: string }>;
@@ -250,6 +254,7 @@ export function execute(
     const message: WorkerMessage = {
       type: "execute",
       data: runCode,
+      preload,
     };
     worker.postMessage(message);
   });
@@ -264,14 +269,15 @@ export async function warmUp(
   imports: string[],
   { loadTimeoutMs = LOAD_TIMEOUT_MS }: { loadTimeoutMs?: number } = {},
 ): Promise<void> {
-  const script = [
-    ...imports.map((url) => `import ${JSON.stringify(url)};`),
-    "export function run() { return true; }",
-  ].join("\n");
+  const runCode = {
+    script: "export function run() { return true; }",
+    fn: "run",
+    payload: {},
+  };
   // all at once, so each run takes a Worker of its own
   const runs = Array.from(
     { length: WORKER_POOL_SIZE },
-    () => execute({ script, fn: "run", payload: {} }, { loadTimeoutMs }),
+    () => execute(runCode, { loadTimeoutMs, preload: imports }),
   );
   await Promise.all(runs);
 }
