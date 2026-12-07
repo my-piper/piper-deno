@@ -68,10 +68,11 @@ Deno.serve(
           { status: 422 },
         );
       }
-      // Anything else is a fault of the service itself
-      reportFault(e, { isolation, code: errorCode(e) });
-      // For other errors, return 400
-      return Response.json({ error: e.message }, { status: 400 });
+      // Anything else is a fault of the service itself: report it and
+      // return 500, so the caller does not take it for an invalid request
+      const code = errorCode(e);
+      reportFault(e, { isolation, code });
+      return Response.json({ error: e.message, code }, { status: 500 });
     }
   },
 );

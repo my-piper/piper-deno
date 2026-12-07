@@ -77,8 +77,7 @@ async function run(isolation: "none" | "process", script: string) {
       isolation,
     }),
   });
-  await response.body?.cancel();
-  return response.status;
+  return { status: response.status, body: await response.json() };
 }
 
 Deno.test({
@@ -92,11 +91,11 @@ Deno.test({
       await waitUntilUp();
 
       // Act
-      const scriptErrorStatus = await run(
+      const scriptError = await run(
         "none",
         `export function run() { throw new Error("${MARKER}"); }`,
       );
-      const faultStatus = await run(
+      const fault = await run(
         "process",
         `export function run() { return "${MARKER}"; }`,
       );
@@ -105,8 +104,12 @@ Deno.test({
       await new Promise((resolve) => setTimeout(resolve, 1000));
 
       // Assert
-      assertEquals(scriptErrorStatus, 422);
-      assertEquals(faultStatus, 400);
+      assertEquals(scriptError.status, 422);
+      assertEquals(fault.status, 500);
+      // Spawning fails before the child runs: Deno's own error passes
+      // through with its code
+      assertEquals(fault.body.code, "ENOENT");
+      assert(typeof fault.body.error === "string" && fault.body.error);
       assertEquals(ingest.events.length, 1);
       const [event] = ingest.events;
       assert(event.includes('"isolation":"process"'));

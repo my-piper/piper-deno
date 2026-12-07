@@ -87,13 +87,14 @@ payload, logs or request body. See ADR 0004.
 }
 ```
 
-**Error Response**:
+**Error Responses**:
 
-```json
-{
-  "error": "Execution timeout"
-}
-```
+| Status | When | Body |
+| ------ | ---- | ---- |
+| `400` | Invalid run request (bad JSON or schema) | `{ "error": "..." }` |
+| `405` | Method other than `POST` | plain text |
+| `422` | Execution error: the script throws, times out or runs out of memory | `{ "message", "stack", "code", "logs" }` |
+| `500` | Fault: an unexpected failure of the service itself | `{ "error": "...", "code": "..." }`, e.g. `PROCESS_ERROR` or `ENOENT` (`code` only when known) |
 
 ### Buffer to Data URI Conversion with MIME Type Detection
 
@@ -372,13 +373,13 @@ curl -X POST http://127.0.0.1:3333 \
 curl -X POST http://127.0.0.1:3333 \
   -H "Content-Type: application/json" \
   -d '{
-    "code": "export function run(inputs) { while(true) {}; return inputs; }",
+    "script": "export function run(inputs) { while(true) {}; return inputs; }",
     "fn": "run",
     "payload": { "a": 1 }
   }'
 ```
 
-Expected response: `{"error":"Execution timeout"}`
+Expected response: status `422` with `"code": "TIMEOUT_ERROR"`, plus `message`, `stack` and the `logs` captured so far.
 
 ## 🏗️ Architecture
 
