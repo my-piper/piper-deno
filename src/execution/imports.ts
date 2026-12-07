@@ -30,10 +30,16 @@ export function configuredImportHosts(
     .filter((host) => host.length > 0);
 }
 
-// A static import or re-export at the start of a line:
-// `import x from "s"`, `import { a } from 's'`, `import "s"`, `export * from "s"`
+// A line that starts a static import or re-export and names its module:
+// `import x from "s"`, `import { a } from 's'`, `import "s"`,
+// `export * from "s"`, or the `} from "s"` that ends a multi-line one. Read a
+// line at a time and unambiguous (no two parts can match the same space), so
+// its time grows with the line, never faster: it runs in the service's own
+// thread, before the script's timeout starts.
 const STATIC_IMPORT =
-  /^\s*(?:import|export)\s+(?:[^'";]*?\s+from\s+)?(["'])([^"'\n]+)\1/gm;
+  /^\s*(?:(?:import|export)(?:[^'";]*\sfrom)?|\}\s*from)\s*(["'])([^"']+)\1/;
+// longer lines are not imports anyone writes; they are left to the script
+const MAX_IMPORT_LINE = 2000;
 
 /**
  * The modules a run may load before its timeout starts: the static imports of
@@ -52,8 +58,10 @@ export function trustedImports(
     return [];
   }
   const specifiers = new Set<string>();
-  for (const [, , specifier] of script.matchAll(STATIC_IMPORT)) {
-    if (isTrusted(specifier, trustedHosts)) {
+  for (const line of script.split("\n")) {
+    if (line.length > MAX_IMPORT_LINE) continue;
+    const specifier = STATIC_IMPORT.exec(line)?.[2];
+    if (specifier && isTrusted(specifier, trustedHosts)) {
       specifiers.add(specifier);
     }
   }

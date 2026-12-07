@@ -106,6 +106,12 @@ Deno.test("trusted imports - import-map names and configured hosts only", () => 
     import { assert } from "jsr:@std/assert";
     import local from "./local.js";
     import sharp2 from "sharp";
+    import {
+      first,
+      second,
+    } from "${registry}/multi/1/line.js";
+    export const mode = "fast";
+    const text = "import x from 'sharp'";
     export function run() {}
   `;
 
@@ -116,7 +122,23 @@ Deno.test("trusted imports - import-map names and configured hosts only", () => 
     "sharp",
     `${registry}/core/2/side-effect.js`,
     `${registry}/utils/1/helper.js`,
+    `${registry}/multi/1/line.js`,
   ]);
+});
+
+Deno.test("trusted imports - a huge script is read in linear time", () => {
+  const lines = [
+    "import " + " ".repeat(100_000),
+    "import " + "a ".repeat(900) + "x",
+    ...Array.from({ length: 20_000 }, () => "export " + "a ".repeat(500)),
+  ];
+
+  const started = performance.now();
+  const trusted = trustedImports(lines.join("\n"), ["registry:8085"]);
+  const elapsed = performance.now() - started;
+
+  assertEquals(trusted, []);
+  assertEquals(elapsed < 2000, true, `took ${elapsed}ms`);
 });
 
 Deno.test("trusted imports - a script given as a URL has none", () => {
