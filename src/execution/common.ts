@@ -28,5 +28,19 @@ export class ExecutionError extends Error {
   }
 }
 
+/**
+ * An unexpected failure of the service itself, as opposed to an execution
+ * error caused by the script. Reported as a fault, never returned as 422.
+ */
+export class Fault extends Error {
+  code: string;
+
+  constructor(message: string, code: string, options?: ErrorOptions) {
+    super(message, options);
+    this.name = "Fault";
+    this.code = code;
+  }
+}
+
 export const DEFAULT_TIMEOUT_MS = 5000; // 5 seconds
 export const MAX_TIMEOUT_MS = 300000; // 300 seconds (5 minutes)

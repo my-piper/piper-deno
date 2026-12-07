@@ -1,3 +1,4 @@
+import { initErrorReporting, reportFault } from "./error-reporting.ts";
 import { ExecutionError } from "./execution/common.ts";
 import { execute as executeInProcess } from "./execution/process/executor.ts";
 import { execute as executeInWorker } from "./execution/worker/executor.ts";
@@ -15,6 +16,8 @@ const METRICS_PORT = Number(Deno.env.get("METRICS_PORT") || 0);
 console.log(
   `🚀 Server starting with configurable isolation (default: process, ${PER_WORKER_MEMORY_MB}M per worker)`,
 );
+
+initErrorReporting();
 
 if (METRICS_PORT) {
   startMetricsServer(METRICS_PORT);
@@ -65,8 +68,15 @@ Deno.serve(
           { status: 422 },
         );
       }
+      // Anything else is a fault of the service itself
+      reportFault(e, { isolation, code: errorCode(e) });
       // For other errors, return 400
       return Response.json({ error: e.message }, { status: 400 });
     }
   },
 );
+
+function errorCode(error: unknown): string | undefined {
+  const code = (error as { code?: unknown } | null)?.code;
+  return typeof code === "string" ? code : undefined;
+}

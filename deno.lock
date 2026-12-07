@@ -8,6 +8,7 @@
     "npm:@opentelemetry/exporter-prometheus@0.301.2": "0.301.2_@opentelemetry+api@1.10.0",
     "npm:@opentelemetry/resources@3.1.1": "3.1.1_@opentelemetry+api@1.10.0",
     "npm:@opentelemetry/sdk-metrics@3.1.1": "3.1.1_@opentelemetry+api@1.10.0",
+    "npm:@sentry/deno@11.23.0": "11.23.0",
     "npm:sharp@0.35.5": "0.35.5",
     "npm:zod@^3.22.4": "3.25.76"
   },
@@ -239,6 +240,40 @@
     "@opentelemetry/semantic-conventions@1.45.0": {
       "integrity": "sha512-aOP45mbcOKbQVvFWfQmgoOPT8R2iwbbbgl83k4CujGV9BrJhFr3qG55MFpwFs4YLabpuW3HhzUY9eQxPlDqaZw=="
     },
+    "@sentry/conventions@0.37.0": {
+      "integrity": "sha512-5bJK79u1g3ATUn9pbv7v5DrBSBjc30Ae9NkjSj6YhR6PlZO80gHyppXnl7O6hsujwuRHhb9hVWIUA1dlkD1YFQ=="
+    },
+    "@sentry/core@11.23.0": {
+      "integrity": "sha512-P3n6gGJXkTWvymroIVaQjk5O9yMngLONxHT8kn9B2ehgLytgCi1R0wgy2EVVfVnrCSFI9OPkaxX4ZwZYGMrz0w==",
+      "dependencies": [
+        "@sentry/conventions"
+      ]
+    },
+    "@sentry/deno@11.23.0": {
+      "integrity": "sha512-AzaWU8qYcTBZOFezMct4z5lcWKkUcZCJ47r6pYgFzSCUX5vslMboykHD+qGihrxsoP9wJscMIT0J1yTIVBsV1g==",
+      "dependencies": [
+        "@opentelemetry/api",
+        "@sentry/conventions",
+        "@sentry/core",
+        "@sentry/server-runtime-injection",
+        "@sentry/server-utils"
+      ]
+    },
+    "@sentry/server-runtime-injection@11.23.0": {
+      "integrity": "sha512-O5W0Iz98wXcUfCtT12rKXFVBU2nHEq32zpKLrZOAPPg3L9kU47KEkEdNndHKzcxM+gkBDH6foe0IRcrKpzbw5A==",
+      "dependencies": [
+        "@sentry/core",
+        "@sentry/server-utils"
+      ]
+    },
+    "@sentry/server-utils@11.23.0": {
+      "integrity": "sha512-rJBw3FyX8BScljHTkBm759XJPLMGVqsUkC2wEgYt3q6e0ps+/6EZ2JOU4NTyQH3ljPV7nMcawcNEJ8VMUmcFuA==",
+      "dependencies": [
+        "@opentelemetry/api",
+        "@sentry/conventions",
+        "@sentry/core"
+      ]
+    },
     "detect-libc@2.1.2": {
       "integrity": "sha512-Btj2BOOO83o3WyH59e8MgXsxEQVcarkUOpEYrubB0urwnN10yQ364rsiByU11nZlqWYZm05i/of7io4mzihBtQ=="
     },
@@ -296,6 +331,7 @@
       "npm:@opentelemetry/exporter-prometheus@0.301.2",
       "npm:@opentelemetry/resources@3.1.1",
       "npm:@opentelemetry/sdk-metrics@3.1.1",
+      "npm:@sentry/deno@11.23.0",
       "npm:sharp@0.35.5",
       "npm:zod@^3.22.4"
     ]

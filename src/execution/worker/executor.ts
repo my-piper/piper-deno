@@ -202,6 +202,8 @@ export function execute(runCode: RunCode): Promise<{
     // Handle worker errors
     // deno-lint-ignore no-explicit-any
     const onError = (error: any) => {
+      // Otherwise the error propagates to the service and terminates it
+      error.preventDefault?.();
       if (isResolved) {
         return;
       }
@@ -218,7 +220,14 @@ export function execute(runCode: RunCode): Promise<{
       // On error, always recycle the worker
       releaseWorker(worker, "error");
 
-      reject(new Error(`Worker error: ${error.message || "Unknown error"}`));
+      // Usually the script's own uncaught error, such as a throw inside a
+      // setTimeout, so it is an execution error like any other
+      reject(
+        new ExecutionError({
+          message: `Worker error: ${error.message || "Unknown error"}`,
+          code: "WORKER_ERROR",
+        }),
+      );
     };
 
     worker.onmessage = onMessage;
