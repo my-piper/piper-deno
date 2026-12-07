@@ -28,7 +28,8 @@ invalid run request. Returned together with the logs captured so far.
 **Fault**: An unexpected failure of the service itself, not caused by the
 script or the run request: for example, the child process cannot be spawned or
 its output cannot be read. As opposed to an execution error and an invalid run
-request. Faults are reported to Sentry; execution errors never are.
+request. Faults are returned as 500 and reported to Sentry; execution errors
+(422) never are.
 
 **Isolation mode**: How strongly one run is separated from other runs and from
 the service. There are two: worker isolation and process isolation.

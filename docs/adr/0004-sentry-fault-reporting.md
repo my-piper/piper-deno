@@ -17,7 +17,9 @@ A fault must be told apart from an execution error. Process isolation used to
 wrap every child failure in an `ExecutionError` without a code; failing to read
 the child's output is now a `Fault` (`PROCESS_ERROR`), while a crash
 (`PROCESS_CRASHED`) or unparseable output (`INVALID_OUTPUT`) stays an execution
-error, as a script can exit or write to stdout itself. A Worker's `error`
+error, as a script can exit or write to stdout itself. A fault is returned as
+500 `{ error, code }`, not 400, so callers do not take it for an invalid
+request (my-piper/piper-deno#14). A Worker's `error`
 event, usually the script's own uncaught async throw, is an execution error
 (`WORKER_ERROR`) and no longer propagates to and terminates the service.
 
