@@ -1,6 +1,7 @@
 import {
   DEFAULT_TIMEOUT_MS,
   ExecutionError,
+  Fault,
   type LogLevel,
   MAX_TIMEOUT_MS,
 } from "../common.ts";
@@ -84,6 +85,7 @@ export function execute(runCode: RunCode): Promise<{
           reject(
             new ExecutionError({
               message: "Process failed",
+              code: "PROCESS_CRASHED",
               stack: errorOutput,
             }),
           );
@@ -111,6 +113,7 @@ export function execute(runCode: RunCode): Promise<{
           reject(
             new ExecutionError({
               message: "Failed to parse output",
+              code: "INVALID_OUTPUT",
               stack: String(e),
             }),
           );
@@ -119,12 +122,9 @@ export function execute(runCode: RunCode): Promise<{
         if (!isResolved) {
           isResolved = true;
           if (timeoutId !== undefined) clearTimeout(timeoutId);
-          reject(
-            new ExecutionError({
-              message: "Process error",
-              stack: String(e),
-            }),
-          );
+          // Reading the child's output failed: the service's fault, not
+          // the script's
+          reject(new Fault("Process error", "PROCESS_ERROR", { cause: e }));
         }
       }
     })();

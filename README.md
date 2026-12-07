@@ -37,6 +37,16 @@ The server will be available at:
 - Local: `http://127.0.0.1:3333`
 - Docker: `http://0.0.0.0:9090`
 
+### Error Reporting (Sentry)
+
+Faults (unexpected failures of the service itself) are reported to Sentry.
+Script execution errors (422) never are, and no event carries the script,
+payload, logs or request body. See ADR 0004.
+
+- `SENTRY_DSN` - Sentry DSN; unset or empty turns reporting off
+- `SENTRY_ENVIRONMENT` - optional, e.g. `prod`
+- `SENTRY_RELEASE` - optional, e.g. the image's commit sha
+
 ## 📝 API Usage
 
 ### Execute Code
@@ -405,9 +415,10 @@ Expected response: `{"error":"Execution timeout"}`
 src/
   server.ts                      HTTP entry point; picks an executor per isolation mode
   metrics.ts                     OpenTelemetry metrics and the /metrics listener
+  error-reporting.ts             Reports faults to Sentry (only importer of the SDK)
   run-code.ts                    Run request schema (zod)
   execution/
-    common.ts                    ExecutionError, log levels, timeout limits
+    common.ts                    ExecutionError, Fault, log levels, timeout limits
     buffer-to-data-uri.ts        Converts binary results to data: URIs
     worker/                      Worker isolation (isolation: "none")
       executor.ts                Pooled Web Workers
